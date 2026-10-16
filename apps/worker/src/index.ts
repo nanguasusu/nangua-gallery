@@ -5,6 +5,7 @@ import { imagesRoutes } from "./routes/images"
 import { uploadRoutes } from "./routes/upload"
 import { deleteRoutes } from "./routes/delete"
 import { transformRoutes } from "./routes/transform"
+import { publicThumbnailRoutes } from "./routes/publicThumbnail"
 import { authRoutes } from "./routes/auth"
 import { configRoutes } from "./routes/config"
 import { albumsRoutes } from "./routes/albums"
@@ -75,6 +76,7 @@ app.route("/api/images", uploadRoutes)
 app.route("/api/images", imagesRoutes)
 app.route("/api/image", transformRoutes)
 app.route("/s", shortRoutes)
+app.route("/thumb", publicThumbnailRoutes)
 
 app.get("/api/health", (c) => c.json({ ok: true }))
 

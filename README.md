@@ -306,7 +306,25 @@ Query：
 
 ### `GET /api/image/:key?w=&h=&fit=&quality=`
 
-缩略图代理。登录后再查 Cache API（不含 Cookie），命中则直接返回。未命中时用 Cloudflare Images Binding 转成 WebP，失败则返回 R2 原图。浏览器可缓存（`private, max-age=31536000`）。`/api/images` 等 JSON 接口仍然 `no-store`。
+缩略图代理。登录后再查 Cache API（不含 Cookie），命中则直接返回。未命中时用 Cloudflare Images Binding 转成 WebP，成功缩图后浏览器可缓存（`private, max-age=31536000`）。失败或缺少 Images Binding 时返回 R2 原图，标记 `X-Image-Transform: original`、`X-Thumbnail-Cache: BYPASS` 并使用 `Cache-Control: no-store`，不写入缩略图缓存。`/api/images` 等 JSON 接口仍然 `no-store`。
+
+### `GET /thumb/:width/:key`（公开博客缩略图）
+
+部署域名：`https://g.nnann.cc`。例如：
+
+```text
+https://g.nnann.cc/thumb/800/uploads/2026/10/example.webp
+```
+
+- 不需要登录。只读取已具有公开 R2 URL 的图片对象，不提供列表或管理功能；原有 `/api/image/*` 仍要求登录。
+- `width` 仅允许 `400`、`800`、`1600`，不接受查询参数；固定 `fit: scale-down`、质量 80、静态 WebP，不裁剪、不放大。点击大图仍使用原图地址。
+- 只从当前 `BUCKET` 读取对象键，不接受任意上游 URL；不改写原图、不生成额外 R2 对象、不需要 D1 迁移。
+- 成功响应：`X-Image-Transform: resized`、`X-Thumbnail-Cache: MISS/HIT`、`Cache-Control: public, max-age=31536000, immutable`。
+- 转换不可用时返回原图：`X-Image-Transform: original`、`X-Thumbnail-Cache: BYPASS`、`Cache-Control: no-store`；失败结果不长期缓存。不存在的图片返回 404，参数错误返回 400。
+- 缓存使用 `v2/public` 命名空间，与私有 `v2/private` 分离，避免读取旧版本可能缓存的原图。相册前端私有缩略图 URL 增加 `v=2`，绕开原有浏览器缓存。
+- 公开原图与成功缩略图均可长期缓存；回收站不会撤销已发布的原图链接，也不能保证立即撤销浏览器中已有的缓存。
+
+发布顺序：先部署本相册 Worker，确认公开缩略图返回真实 WebP 且尺寸缩小，再部署博客。检查 Images Binding 的线上可用性及账户额度；若响应为 `original`，不能视为缩图验收通过。无需新增环境变量。
 
 ## 当前已实现（Phase 1 + Phase 2 + Phase 3 + 体验优化）
 

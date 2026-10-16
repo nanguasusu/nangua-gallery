@@ -63,7 +63,11 @@ function parseDimension(raw: string, fallback: number): number | null {
   return value
 }
 
-export function thumbnailCacheKey(objectKey: string, query: TransformQuery): Request {
+export function thumbnailCacheKey(
+  objectKey: string,
+  query: TransformQuery,
+  scope: "private" | "public" = "private",
+): Request {
   const params = new URLSearchParams({
     w: String(query.width),
     fit: query.fit,
@@ -73,14 +77,24 @@ export function thumbnailCacheKey(objectKey: string, query: TransformQuery): Req
     params.set("h", String(query.height))
   }
 
-  return new Request(`https://thumbs.nangua.local/${encodeObjectKey(objectKey)}?${params.toString()}`, {
-    method: "GET",
-  })
+  return new Request(
+    `https://thumbs.nangua.local/v2/${scope}/${encodeObjectKey(objectKey)}?${params.toString()}`,
+    {
+      method: "GET",
+    },
+  )
 }
 
-export function withThumbnailHeaders(response: Response, cacheStatus: "HIT" | "MISS"): Response {
+export function withThumbnailHeaders(
+  response: Response,
+  cacheStatus: "HIT" | "MISS",
+  scope: "private" | "public" = "private",
+): Response {
   const headers = new Headers(response.headers)
-  headers.set("Cache-Control", THUMBNAIL_CACHE)
+  headers.set(
+    "Cache-Control",
+    scope === "public" ? "public, max-age=31536000, immutable" : THUMBNAIL_CACHE,
+  )
   headers.set("X-Thumbnail-Cache", cacheStatus)
   return new Response(response.body, {
     status: response.status,
@@ -101,8 +115,7 @@ export function thumbnailCacheEntry(response: Response): Response {
   })
 }
 
-export function objectKeyFromTransformPath(path: string): string | null {
-  const prefix = "/api/image/"
+export function objectKeyFromTransformPath(path: string, prefix = "/api/image/"): string | null {
   if (!path.startsWith(prefix)) {
     return null
   }
@@ -152,6 +165,7 @@ export async function transformOrOriginal(
     return result.response({
       headers: {
         "Cache-Control": THUMBNAIL_CACHE,
+        "X-Image-Transform": "resized",
       },
     })
   } catch (error) {
@@ -163,13 +177,15 @@ export async function transformOrOriginal(
 
 function originalResponse(body: ReadableStream | null, contentType: string): Response {
   if (!body) {
-    return new Response("Not found", { status: 404 })
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } })
   }
 
   return new Response(body, {
     headers: {
       "Content-Type": contentType,
-      "Cache-Control": THUMBNAIL_CACHE,
+      "Cache-Control": "no-store",
+      "X-Image-Transform": "original",
+      "X-Thumbnail-Cache": "BYPASS",
     },
   })
 }
