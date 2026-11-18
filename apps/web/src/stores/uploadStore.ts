@@ -9,10 +9,11 @@ import {
   type WebpQuality,
 } from "@nangua/shared"
 import { ApiError, addImagesToAlbum, prependUploadedImage, uploadImage } from "@/lib/api"
+import { compressImageFile } from "@/lib/compress-image"
 import { queryClient } from "@/lib/query-client"
 import { queryKeys } from "@/lib/query-keys"
 
-export type UploadStatus = "queued" | "uploading" | "success" | "error"
+export type UploadStatus = "queued" | "compressing" | "uploading" | "success" | "error"
 
 export interface UploadQueueItem {
   id: string
@@ -57,14 +58,31 @@ async function runUpload(id: string) {
   useUploadStore.setState((state) => ({
     items: state.items.map((item) =>
       item.id === id
-        ? { ...item, status: "uploading", progress: null, error: undefined }
+        ? { ...item, status: "compressing", progress: null, error: undefined }
         : item,
     ),
   }))
 
   try {
+    // Downscale + re-encode in the browser first: the original photo would
+    // otherwise cross the whole (often lossy) last mile at multiple megabytes.
+    const file = await compressImageFile(current.file, {
+      convertWebp,
+      quality: webpQuality / 100,
+    })
+
+    if (!useUploadStore.getState().items.some((item) => item.id === id)) {
+      return
+    }
+
+    useUploadStore.setState((state) => ({
+      items: state.items.map((item) =>
+        item.id === id ? { ...item, status: "uploading", progress: null } : item,
+      ),
+    }))
+
     const response = await uploadImage(
-      current.file,
+      file,
       (progress) => {
         useUploadStore.setState((state) => ({
           items: state.items.map((item) =>
@@ -125,7 +143,9 @@ async function runUpload(id: string) {
 
 function pumpUploads() {
   const { items, concurrency } = useUploadStore.getState()
-  const uploading = items.filter((item) => item.status === "uploading").length
+  const uploading = items.filter(
+    (item) => item.status === "uploading" || item.status === "compressing",
+  ).length
   const available = concurrency - uploading
   if (available <= 0) {
     return

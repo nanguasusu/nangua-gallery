@@ -81,15 +81,9 @@ export async function putNewImage(
     directory = buildUploadDirectory(settings.uploadRoot, settings.monthlyFolders)
   }
 
-  let key = generateObjectKey(mime, directory)
-  let existing = await env.BUCKET.head(key)
-  if (existing) {
-    key = generateObjectKey(mime, directory)
-    existing = await env.BUCKET.head(key)
-    if (existing) {
-      throw new UploadError("UPLOAD_FAILED", "无法分配新的对象键", 500)
-    }
-  }
+  // Object keys carry a fresh UUID plus a uniqueness-independent prefix, so a
+  // collision is practically impossible — no HEAD probe round trip per upload.
+  const key = generateObjectKey(mime, directory)
 
   if (!isImageKey(key)) {
     throw new UploadError("UPLOAD_FAILED", "生成的对象键不是图片", 500)
