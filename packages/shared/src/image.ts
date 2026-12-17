@@ -39,7 +39,11 @@ export interface ImageItem {
   deletedAt?: string | null
   albums?: AlbumSummary[]
   shortId?: string
+  /** 图片最初的上传来源；历史数据为 undefined。 */
+  source?: ImageSource
 }
+
+export type ImageSource = "gallery" | "blog"
 
 export interface AlbumSummary {
   id: string

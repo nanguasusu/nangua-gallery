@@ -69,5 +69,6 @@ export function toImageItem(
     deletedAt: row.deletedAt,
     albums: albumSummaries.length > 0 ? albumSummaries : undefined,
     shortId: row.shortId ?? undefined,
+    source: row.source === "blog" || row.source === "gallery" ? row.source : undefined,
   }
 }

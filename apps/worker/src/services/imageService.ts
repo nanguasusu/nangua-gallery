@@ -7,6 +7,7 @@ import {
   parseImageSort,
   type ImageItem,
   type ImageListResponse,
+  type ImageSource,
   type ImageSort,
 } from "@nangua/shared"
 import type { Env } from "../types/env"
@@ -179,6 +180,7 @@ export async function insertUploadedImage(
     height?: number | null
     uploadedAt: string
     takenAt?: string | null
+    source?: ImageSource
   },
 ): Promise<ImageItem> {
   const db = getDb(env)
@@ -201,6 +203,7 @@ export async function insertUploadedImage(
     sortAt: takenAt || input.uploadedAt || timestamp,
     takenAt,
     purgeStatus: null,
+    source: input.source ?? "gallery",
   }
 
   await db.insert(images).values(row)

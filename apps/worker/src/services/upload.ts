@@ -110,6 +110,7 @@ export async function putNewImage(
       height: dimensions?.height ?? null,
       uploadedAt: stored.uploaded.toISOString(),
       takenAt,
+      source: "gallery",
     })
   } catch (error) {
     console.error("D1 insert after R2 upload failed, compensating by deleting new object", stored.key, error)

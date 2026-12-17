@@ -19,6 +19,7 @@ export const images = sqliteTable(
     sortAt: text("sort_at").notNull(),
     takenAt: text("taken_at"),
     purgeStatus: text("purge_status"),
+    source: text("source"),
   },
   (table) => [
     index("images_created_at_idx").on(table.createdAt),

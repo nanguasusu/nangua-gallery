@@ -10,6 +10,7 @@ export type {
   AlbumSummary,
   SyncResult,
   ImageSort,
+  ImageSource,
 } from "./image"
 export {
   IMAGE_EXTENSIONS,
